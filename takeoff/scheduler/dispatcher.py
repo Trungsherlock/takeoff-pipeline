@@ -23,7 +23,7 @@ log = get_logger("dispatcher")
 def gate_for(job):
     """Concurrency gate the job's pages share while calling the vision
     service."""
-    if flags.SHARED_GATE:
+    if flags._truthy(settings.vision.shared_gate):
         return limiter.shared("vision", settings.vision.max_in_flight)
     return limiter.local(settings.scheduler.per_job_concurrency, name="job:" + job.job_id)
 

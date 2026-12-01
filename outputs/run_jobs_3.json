@@ -2,66 +2,66 @@
   "runs": [
     {
       "command": "python -m scripts.run_job --pages 120 --scale 48",
-      "job_id": "job-597c5ce90f6d",
-      "status": "stuck",
+      "job_id": "job-09c3c967a67d",
+      "status": "complete",
       "pages": 120,
       "done": 119,
       "failed": 1,
       "total_area_sqft": 27209.57,
       "measured_pages": 119,
-      "memo": { "hits": 4, "misses": 121, "size": 119 },
+      "memo": { "hits": 6, "misses": 123, "size": 119 },
       "counters": {
         "vision.ok": 119,
         "progress.published": 119,
-        "vision.timeout": 2,
-        "page.retry": 6,
-        "progress.failed": 4
+        "vision.timeout": 4,
+        "page.retry": 11,
+        "progress.failed": 7
       },
-      "as_of": "2026-11-30 20:39:24",
+      "as_of": "2026-11-30 22:17:38",
       "timezone": "America/Chicago",
-      "elapsed_s": 20.01
+      "elapsed_s": 0.06
     },
     {
       "command": "python -m scripts.run_job --pages 120 --scale 96",
-      "job_id": "job-efb3398c33b8",
-      "status": "stuck",
+      "job_id": "job-6008367d82b7",
+      "status": "complete",
       "pages": 120,
       "done": 119,
       "failed": 1,
       "total_area_sqft": 25805.12,
       "measured_pages": 119,
-      "memo": { "hits": 7, "misses": 120, "size": 119 },
+      "memo": { "hits": 5, "misses": 121, "size": 119 },
       "counters": {
         "vision.ok": 119,
         "progress.published": 119,
-        "vision.timeout": 1,
-        "page.retry": 8,
-        "progress.failed": 7
+        "vision.timeout": 2,
+        "page.retry": 7,
+        "progress.failed": 5
       },
-      "as_of": "2026-11-30 20:40:30",
+      "as_of": "2026-11-30 22:16:19",
       "timezone": "America/Chicago",
-      "elapsed_s": 20.02
+      "elapsed_s": 0.04
     },
     {
       "command": "python -m scripts.run_job --pages 500 --scale 48",
-      "job_id": "job-b0bed5eee3d0",
-      "status": "stuck",
+      "job_id": "job-7bb4fa680f8c",
+      "status": "complete",
       "pages": 500,
       "done": 495,
       "failed": 5,
       "total_area_sqft": 99991.25,
       "measured_pages": 495,
-      "memo": { "hits": 11, "misses": 512, "size": 495 },
+      "memo": { "hits": 15, "misses": 510, "size": 495 },
       "counters": {
         "vision.ok": 495,
         "progress.published": 495,
-        "vision.timeout": 17,
-        "page.retry": 28,
-        "progress.failed": 11
+        "vision.timeout": 15,
+        "page.retry": 30,
+        "progress.failed": 15
       },
-      "as_of": "2026-11-30 20:41:35",
+      "as_of": "2026-11-30 22:14:35",
       "timezone": "America/Chicago",
-      "elapsed_s": 20.01
+      "elapsed_s": 0.17
     }
   ]
 }

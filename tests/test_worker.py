@@ -3,8 +3,10 @@ from unittest.mock import patch
 import pytest
 
 from takeoff.api.schemas import build_job
-from takeoff.core.errors import RenderError
-from takeoff.core.models import PageContext
+from takeoff.core.errors import ProgressPublishError, RenderError
+from takeoff.core.models import Measurement, PageContext
+from takeoff.core.retry import RetryPolicy
+from takeoff.scheduler import dispatcher
 from takeoff.services import limiter
 from takeoff.storage import repo_jobs, repo_results
 from takeoff.workers import handler, render
@@ -64,6 +66,25 @@ def test_redelivered_page_is_stored_and_counted_once(db):
         process_page(db, _ctx(job, 2, attempt=2, rid="second"))
     assert repo_results.count(db, "w-8") == 1
     assert repo_jobs.get(db, "w-8")["pages_done"] == 1
+
+
+def test_publish_failure_is_retried_without_double_counting(db):
+    """Regression: progress.publish fails after the result is stored; the
+    dispatcher's retry must not store or count the page a second time."""
+    job = build_job("w-9", 3)
+    repo_jobs.create(db, job)
+    policy = RetryPolicy(max_attempts=4, base_s=0.0, cap_s=0.0, jitter=False)
+    with patch("takeoff.workers.page_worker.vision_client.analyze", return_value=Measurement(10.0)), patch(
+        "takeoff.workers.page_worker.progress.publish",
+        side_effect=[ProgressPublishError("down"), None],
+    ) as publish:
+        ok = dispatcher.run_page(db, job, 2, limiter.local(1), policy)
+    assert ok is True
+    assert publish.call_count == 2
+    assert repo_results.count(db, "w-9") == 1
+    row = repo_jobs.get(db, "w-9")
+    assert row["pages_done"] == 1
+    assert row["pages_failed"] == 0
 
 
 def test_handler_builds_a_context_with_a_request_id(db):
