@@ -29,3 +29,17 @@ def test_memo_key_is_stable_for_a_re_upload():
     again = build_job("c-3", 10)
     page = render.render_page(first, 7)
     assert memo.key_for(first, page) == memo.key_for(again, page)
+
+
+def test_fingerprint_differs_by_scale():
+    assert build_job("c-4", 10, scale=48).fingerprint != build_job("c-5", 10, scale=96).fingerprint
+
+
+def test_memo_key_differs_by_scale():
+    """Regression: the same set at a different scale must not reuse cached
+    measurements."""
+    at_48 = build_job("c-6", 10, scale=48)
+    at_96 = build_job("c-7", 10, scale=96)
+    assert memo.key_for(at_48, render.render_page(at_48, 7)) != memo.key_for(
+        at_96, render.render_page(at_96, 7)
+    )
