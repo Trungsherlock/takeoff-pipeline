@@ -37,14 +37,33 @@ def test_render_is_stable_for_the_same_page():
     assert render.render_page(job, 4).data == render.render_page(job, 4).data
 
 
-def test_receipts_are_unique_per_invocation():
-    """Two deliveries of the same page must not collide in the results
-    table, otherwise the second delivery is silently dropped."""
+def test_receipt_is_stable_across_invocations():
+    """Redeliveries of the same page must share a receipt so the results
+    table's primary key deduplicates them."""
     job = build_job("w-4", 10)
     a = _ctx(job, 5, attempt=1, rid="aaa").receipt
     b = _ctx(job, 5, attempt=2, rid="bbb").receipt
-    assert a != b
+    assert a == b
     assert len(a) == 24
+
+
+def test_receipt_differs_per_page_and_job():
+    job = build_job("w-6", 10)
+    other = build_job("w-7", 10)
+    assert _ctx(job, 1).receipt != _ctx(job, 2).receipt
+    assert _ctx(job, 1).receipt != _ctx(other, 1).receipt
+
+
+def test_redelivered_page_is_stored_and_counted_once(db):
+    """Regression: a second delivery of a page (new invocation id) used to
+    insert a duplicate row and double-count pages_done."""
+    job = build_job("w-8", 3)
+    repo_jobs.create(db, job)
+    with patch("takeoff.workers.page_worker.progress.publish"):
+        process_page(db, _ctx(job, 2, attempt=1, rid="first"))
+        process_page(db, _ctx(job, 2, attempt=2, rid="second"))
+    assert repo_results.count(db, "w-8") == 1
+    assert repo_jobs.get(db, "w-8")["pages_done"] == 1
 
 
 def test_handler_builds_a_context_with_a_request_id(db):
