@@ -1,14 +1,15 @@
+import sqlite3
 from unittest.mock import patch
 
 import pytest
 
 from takeoff.api.schemas import build_job
-from takeoff.core.errors import ProgressPublishError, RenderError
+from takeoff.core.errors import ProgressPublishError, RenderError, StorageBusy
 from takeoff.core.models import Measurement, PageContext
 from takeoff.core.retry import RetryPolicy
-from takeoff.scheduler import dispatcher
+from takeoff.scheduler import completion, dispatcher
 from takeoff.services import limiter
-from takeoff.storage import repo_jobs, repo_results
+from takeoff.storage import repo_jobs, repo_pages, repo_results
 from takeoff.workers import handler, render
 from takeoff.workers.page_worker import process_page
 
@@ -93,3 +94,50 @@ def test_handler_builds_a_context_with_a_request_id(db):
     with patch("takeoff.workers.page_worker.progress.publish"):
         measurement = handler.invoke(db, job, 2, 1, limiter.local(2))
     assert measurement.area_sqft > 0
+
+
+@pytest.mark.parametrize("retry_through_dispatcher", [False, True])
+def test_counter_failure_after_result_save_recovers_on_retry(db, retry_through_dispatcher):
+    """A transient counter-write failure must not leave a stored page uncounted.
+    """
+    job = build_job("w-atomic", 1)
+    repo_jobs.create(db, job)
+    policy = RetryPolicy(max_attempts=4, base_s=0.0, cap_s=0.0, jitter=False)
+    counter_calls = []
+
+    def fail_first_update():
+        counter_calls.append(True)
+        if len(counter_calls) == 1:
+            raise sqlite3.OperationalError("injected counter-write failure")
+        return 0
+
+    # Inject at the SQL boundary so the same failure applies to the old
+    # separate writes and the new atomic operation, without mocking either.
+    db._conn.create_function("fail_counter_once", 0, fail_first_update)
+    db.execute(
+        "CREATE TEMP TRIGGER fail_counter_update BEFORE UPDATE OF pages_done ON jobs "
+        "BEGIN SELECT fail_counter_once(); END"
+    )
+
+    with patch(
+        "takeoff.workers.page_worker.vision_client.analyze",
+        return_value=Measurement(10.0),
+    ), patch("takeoff.workers.page_worker.progress.publish"):
+        if retry_through_dispatcher:
+            ok = dispatcher.run_page(db, job, 1, limiter.local(1), policy)
+            assert ok is True
+        else:
+            with pytest.raises(StorageBusy):
+                process_page(db, _ctx(job, 1))
+            assert repo_results.count(db, job.job_id) == 0, "Failed write must roll back result"
+            assert repo_jobs.get(db, job.job_id)["pages_done"] == 0
+            process_page(db, _ctx(job, 1, attempt=2, rid="retry"))
+
+    assert len(counter_calls) == 2, "Counter update must be retried after rollback"
+    assert repo_results.count(db, job.job_id) == 1
+    assert repo_results.sum_area(db, job.job_id) == 10.0
+    assert repo_pages.count_by_status(db, job.job_id) == {"done": 1}
+    row = repo_jobs.get(db, job.job_id)
+    assert row["pages_done"] == 1, "Stored page was never counted after retry"
+    assert row["pages_failed"] == 0
+    assert completion.is_settled(row)
