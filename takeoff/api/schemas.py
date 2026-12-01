@@ -1,6 +1,7 @@
 """Request parsing and the job model builder."""
 
 import hashlib
+import math
 from dataclasses import dataclass
 
 from ..config import flags
@@ -27,9 +28,12 @@ def _int_field(payload, name, default=None):
     if raw is None:
         raise ValidationError("{} is required".format(name))
     try:
-        return int(float(str(raw)))
+        value = float(str(raw))
     except (TypeError, ValueError):
         raise ValidationError("{} must be an integer, got {!r}".format(name, raw))
+    if not math.isfinite(value) or not value.is_integer():
+        raise ValidationError("{} must be a whole number, got {!r}".format(name, raw))
+    return int(value)
 
 
 def parse_submit(payload):
