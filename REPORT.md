@@ -111,7 +111,7 @@ Malformed inputs trigger this at any size. Original tests missed fractions/infin
 
 ## Production implications
 
-Separate Lambdas need a shared limiter across jobs/environments, such as ten conditionally acquired DynamoDB slots with safe lease recovery. Map concurrency alone is insufficient. Shared caching and transactional result/counter writes replace local mechanisms.
+The vision gate shared within one process becomes ten shared DynamoDB slot leases across jobs and environments, with conditional acquisition and safe lease recovery. Map concurrency alone cannot enforce the shared limit. The measurement memo stored in process memory becomes a shared DynamoDB cache keyed by set fingerprint and page number. The SQLite transaction for result storage and completion counting becomes a DynamoDB transaction with conditional writes.
 
 ## Customer success note
 
@@ -122,5 +122,6 @@ I corrected duplicate counting, reuse of measurements from different drawing sca
 The reproduced causes have strong evidence, but completeness and historical production impact remain unproven.
 
 Next: investigate duplicate submission races, fix the deferred cache isolation issue across databases, and review numeric precision, timestamps, and coordination across processes.
+
 
 

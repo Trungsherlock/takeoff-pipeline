@@ -1,5 +1,10 @@
 # takeoff-pipeline
 
+## Submission
+
+- **Part 1 report:** [REPORT.md](REPORT.md): findings, reproduction tests, fixes, ruled out, customer note, confidence.
+- **Part 2 cloud proof:** [cloud/CLOUD-PROOF.md](cloud/CLOUD-PROOF.md): Terraform, Lambda and smoke script are in [cloud/](cloud/).
+
 Local reproduction of the plan-takeoff service. Same control flow as the
 deployed system (API -> orchestrator -> per-page workers -> store), with AWS
 swapped for in-process equivalents so a full job runs on a laptop.

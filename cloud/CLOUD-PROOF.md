@@ -35,6 +35,22 @@ python smoke.py --profile personal | Tee-Object -FilePath smoke-3.txt
 | `...-run-1` | `SUCCEEDED` | 1 → 10, 2 → 20, 3 → 30 |
 | `...-run-2` (replay) | `SUCCEEDED` | 1 → 10, 2 → 20, 3 → 30 |
 
+Query output from `smoke-3.txt`, condensed to one row per line (both runs returned the same rows):
+
+```text
+run 1 — row_count: 3
+{"job_id": "smoke-cd65b0ccc099403fb8237b63957a0914", "page_no": 1, "area_sqft": 10}
+{"job_id": "smoke-cd65b0ccc099403fb8237b63957a0914", "page_no": 2, "area_sqft": 20}
+{"job_id": "smoke-cd65b0ccc099403fb8237b63957a0914", "page_no": 3, "area_sqft": 30}
+
+run 2 (replay, same job_id) — row_count: 3
+{"job_id": "smoke-cd65b0ccc099403fb8237b63957a0914", "page_no": 1, "area_sqft": 10}
+{"job_id": "smoke-cd65b0ccc099403fb8237b63957a0914", "page_no": 2, "area_sqft": 20}
+{"job_id": "smoke-cd65b0ccc099403fb8237b63957a0914", "page_no": 3, "area_sqft": 30}
+
+{"result": "PASS", "exact_results_passed": true, "replay_unchanged_passed": true, "page_count": 3}
+```
+
 The script printed `"result": "PASS"`. Full output: [smoke-3.txt](smoke-3.txt).
 
 ## 3. Destroy and verify
