@@ -90,6 +90,14 @@ Only failures between writes expose this; original tests checked increments alon
 
 Malformed inputs trigger this at any size. Original tests missed fractions/infinity. NaN already failed validation; connection to the complaint is unproven.
 
+### 7. Exhausted progress retries marked measured pages failed
+
+**Cause/fix:** When progress publishing exhausted its retries, the dispatcher marked an already measured page failed. It now preserves the successful page outcome and records a warning for undelivered progress. Later notification delivery is not guaranteed.
+
+**Evidence:** Forced progress failures changed **1 done + 1 failed → 1 done + 0 failed** for one measured page.
+
+**Test:** `python -m pytest -v tests/test_worker.py::test_exhausted_progress_retries_do_not_fail_a_measured_page`
+
 ## Ruled out
 
 | Suspect | Evidence and conclusion |
@@ -101,27 +109,18 @@ Malformed inputs trigger this at any size. Original tests missed fractions/infin
 | Unit conversion | 100 sqft = 9.290304 sqm; API rounds to 9.29. |
 | Basic validation | Page counts 0/501, scale 50, and sheet `bad` are rejected. |
 
-Aggregation/contention: `python -m pytest -v tests/test_totals.py tests/test_storage.py`. Conversion:
-
-```powershell
-python -c "from takeoff.core.units import convert; print(convert(100, 'sqm')); print(round(convert(100, 'sqm'), 2))"
-```
-
 ## Production implications
 
-Separate Lambdas need a shared limiter across jobs/environments, such as ten conditionally acquired DynamoDB slots with safe lease recovery. Map concurrency alone is insufficient. Shared caching and transactional result/counter writes replace local mechanisms. Features remain enabled; vision.py is unchanged.
+Separate Lambdas need a shared limiter across jobs/environments, such as ten conditionally acquired DynamoDB slots with safe lease recovery. Map concurrency alone is insufficient. Shared caching and transactional result/counter writes replace local mechanisms.
 
 ## Customer success note
 
-We corrected duplicate counting, reuse of measurements from different drawing scales, and delays affecting finished or overlapping jobs. Tests cover these cases. Damaged pages remain separately reported. Historical jobs have not been reprocessed; potentially affected results should be reviewed.
+I corrected duplicate counting, reuse of measurements from different drawing scales, and delays affecting finished or overlapping jobs. Tests cover these cases. Damaged pages remain separately reported. Historical jobs have not been reprocessed; potentially affected results should be reviewed.
 
 ## Confidence and next steps
 
 The reproduced causes have strong evidence, but completeness and historical production impact remain unproven.
 
-Next: investigate duplicate submission races, fix the deferred cache isolation issue across databases, and review numeric precision, timestamps, and coordination across processes. These are not linked to the complaint; morning timing needs production evidence.
+Next: investigate duplicate submission races, fix the deferred cache isolation issue across databases, and review numeric precision, timestamps, and coordination across processes.
 
-Progress exhaustion was also fixed: **1 done + 1 failed → 1 done + 0 failed**. A warning/metric records undelivered progress; later delivery is not guaranteed. Test: `python -m pytest -v tests/test_worker.py::test_exhausted_progress_retries_do_not_fail_a_measured_page`.
-
-I would change my diagnosis if an empty cache, no retries, and one result per page still produced totals inconsistent with direct vision measurements.
 

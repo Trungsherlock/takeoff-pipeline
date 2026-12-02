@@ -1,48 +1,75 @@
 # Part 2 cloud proof
 
-## Environment
+- **Region:** `us-east-2`
+- **UTC:** `2026-12-02T07:40:00Z`
+- **Account:** `097083345582`
 
-Working directory: `takeoff-pipeline/cloud/`.
-Configured default Region: `us-east-2`; actual deployment Region and UTC timestamp will be recorded when deployed.
-No AWS resources have been deployed yet.
-
-## Local checks completed
-
-Commands run:
+## 1. Format, validate, apply
 
 ```powershell
-terraform fmt
-terraform init -backend=false -input=false
+terraform init
 terraform fmt -check
 terraform validate
+terraform apply | Tee-Object -FilePath apply.txt
+terraform output -json | Tee-Object -FilePath resources.json
 ```
 
-Observed results:
+```text
+(terraform fmt -check: no output, exit code 0)
+Success! The configuration is valid.
+Apply complete! Resources: 8 added, 0 changed, 0 destroyed.
+state_machine_arn = "arn:aws:states:us-east-2:097083345582:stateMachine:revailo-demo-workflow"
+table_name = "revailo-demo-results"
+```
 
-- Formatting completed; `fmt -check` passed with no output.
-- Initialization succeeded with `hashicorp/aws v6.74.0` and `hashicorp/archive v2.8.1`.
-- Validation returned: `Success! The configuration is valid.`
+## 2. Execution and replay
 
-These checks validate the local configuration; deployment and runtime behavior remain unverified.
+```powershell
+python smoke.py --profile personal | Tee-Object -FilePath smoke-3.txt
+```
 
-## Deployment — pending
+[smoke.py](smoke.py) runs the job twice under the same job ID (`smoke-cd65b0ccc099403fb8237b63957a0914`), using two different execution names. After each run it queries the table by `job_id`, using a strongly consistent read. If the rows aren't exactly as expected, the script exits with a nonzero status.
 
-Record the actual Region, UTC timestamp, personal-profile identity check (no credentials), plan review, apply command, successful apply output, and resource identifiers.
+| Execution | Status | Rows (page_no → area_sqft) |
+| --- | --- | --- |
+| `...-run-1` | `SUCCEEDED` | 1 → 10, 2 → 20, 3 → 30 |
+| `...-run-2` (replay) | `SUCCEEDED` | 1 → 10, 2 → 20, 3 → 30 |
 
-## First execution — pending
+The script printed `"result": "PASS"`. Full output: [smoke-3.txt](smoke-3.txt).
 
-Record the smoke command, job ID, execution ARN/name, `SUCCEEDED` status, and strongly consistent job query showing exactly pages 1, 2, 3 with areas 10, 20, 30.
+## 3. Destroy and verify
 
-## Replay — pending
+```powershell
+terraform destroy | Tee-Object -FilePath destroy.txt
+terraform state list
+aws dynamodb describe-table --table-name revailo-demo-results --region us-east-2
+aws lambda get-function --function-name revailo-demo-worker --region us-east-2
+aws stepfunctions describe-state-machine --state-machine-arn arn:aws:states:us-east-2:097083345582:stateMachine:revailo-demo-workflow --region us-east-2
+aws iam get-role --role-name revailo-demo-worker-role
+aws iam get-role --role-name revailo-demo-workflow-role
+aws logs describe-log-groups --log-group-name-prefix /aws/lambda/revailo-demo-worker --region us-east-2
+```
 
-Record a second successful execution with a different execution name and the same job ID/input. Include the second query proving exactly three unchanged rows.
+```text
+Destroy complete! Resources: 8 destroyed.
+(terraform state list: no output)
+An error occurred (ResourceNotFoundException) when calling the DescribeTable operation: Requested resource not found: Table: revailo-demo-results not found
+An error occurred (ResourceNotFoundException) when calling the GetFunction operation: Function not found: arn:aws:lambda:us-east-2:097083345582:function:revailo-demo-worker
+An error occurred (StateMachineDoesNotExist) when calling the DescribeStateMachine operation: State Machine Does Not Exist: 'arn:aws:states:us-east-2:097083345582:stateMachine:revailo-demo-workflow'
+An error occurred (NoSuchEntity) when calling the GetRole operation: The role with name revailo-demo-worker-role cannot be found.
+An error occurred (NoSuchEntity) when calling the GetRole operation: The role with name revailo-demo-workflow-role cannot be found.
+{ "logGroups": [] }
+```
 
-## Cleanup — pending
+## 4. Not verified, and next test
 
-Record `terraform destroy` output, empty `terraform state list`, and direct AWS checks confirming the table, Lambda, state machine, IAM roles/policies, and log group are gone. Preserve identifiers before destruction.
+**Not verified:**
+- The Lambda retry path never ran, because no transient Lambda errors occurred.
+- IAM scoping was not tested with a denied call.
+- Conflicting existing values are not checked; deterministic measurements do not guarantee that a previously stored row is correct.
 
-## Unverified and next failure test
+**Next proposed failure test:** make the DynamoDB write succeed but lose the Lambda response. Check which error Step Functions receives and whether the configured retry handles it, then verify that a retry leaves exactly one unchanged row per page. This test has not been run; retry behavior depends on the injected error.
 
-Deployment, both executions, persisted results, and cleanup are pending.
 
-Proposed next test: lose the Lambda response after a successful write, then retry and verify that no duplicate or changed result appears. This test has not been run.
+
+

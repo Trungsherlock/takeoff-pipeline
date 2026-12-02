@@ -1,0 +1,47 @@
+﻿{
+  "function_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "revailo-demo-worker"
+  },
+  "log_group_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "/aws/lambda/revailo-demo-worker"
+  },
+  "region": {
+    "sensitive": false,
+    "type": "string",
+    "value": "us-east-2"
+  },
+  "state_machine_arn": {
+    "sensitive": false,
+    "type": "string",
+    "value": "arn:aws:states:us-east-2:097083345582:stateMachine:revailo-demo-workflow"
+  },
+  "table_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "revailo-demo-results"
+  },
+  "worker_policy_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "revailo-demo-worker-policy"
+  },
+  "worker_role_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "revailo-demo-worker-role"
+  },
+  "workflow_policy_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "revailo-demo-workflow-policy"
+  },
+  "workflow_role_name": {
+    "sensitive": false,
+    "type": "string",
+    "value": "revailo-demo-workflow-role"
+  }
+}

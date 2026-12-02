@@ -1,0 +1,80 @@
+﻿{
+  "utc_timestamp": "2026-12-02T07:41:20.283432+00:00",
+  "region": "us-east-2",
+  "table_name": "revailo-demo-results",
+  "state_machine_arn": "arn:aws:states:us-east-2:097083345582:stateMachine:revailo-demo-workflow",
+  "job_id": "smoke-cd65b0ccc099403fb8237b63957a0914",
+  "page_count": 3
+}
+{
+  "execution_name": "smoke-cd65b0ccc099403fb8237b63957a0914-run-1",
+  "execution_arn": "arn:aws:states:us-east-2:097083345582:execution:revailo-demo-workflow:smoke-cd65b0ccc099403fb8237b63957a0914-run-1",
+  "status": "STARTED"
+}
+{
+  "execution_name": "smoke-cd65b0ccc099403fb8237b63957a0914-run-1",
+  "execution_arn": "arn:aws:states:us-east-2:097083345582:execution:revailo-demo-workflow:smoke-cd65b0ccc099403fb8237b63957a0914-run-1",
+  "status": "SUCCEEDED",
+  "error": null,
+  "cause": null
+}
+{
+  "run": 1,
+  "row_count": 3,
+  "query_results": [
+    {
+      "area_sqft": 10,
+      "job_id": "smoke-cd65b0ccc099403fb8237b63957a0914",
+      "page_no": 1
+    },
+    {
+      "job_id": "smoke-cd65b0ccc099403fb8237b63957a0914",
+      "area_sqft": 20,
+      "page_no": 2
+    },
+    {
+      "area_sqft": 30,
+      "job_id": "smoke-cd65b0ccc099403fb8237b63957a0914",
+      "page_no": 3
+    }
+  ]
+}
+{
+  "execution_name": "smoke-cd65b0ccc099403fb8237b63957a0914-run-2",
+  "execution_arn": "arn:aws:states:us-east-2:097083345582:execution:revailo-demo-workflow:smoke-cd65b0ccc099403fb8237b63957a0914-run-2",
+  "status": "STARTED"
+}
+{
+  "execution_name": "smoke-cd65b0ccc099403fb8237b63957a0914-run-2",
+  "execution_arn": "arn:aws:states:us-east-2:097083345582:execution:revailo-demo-workflow:smoke-cd65b0ccc099403fb8237b63957a0914-run-2",
+  "status": "SUCCEEDED",
+  "error": null,
+  "cause": null
+}
+{
+  "run": 2,
+  "row_count": 3,
+  "query_results": [
+    {
+      "area_sqft": 10,
+      "job_id": "smoke-cd65b0ccc099403fb8237b63957a0914",
+      "page_no": 1
+    },
+    {
+      "job_id": "smoke-cd65b0ccc099403fb8237b63957a0914",
+      "area_sqft": 20,
+      "page_no": 2
+    },
+    {
+      "area_sqft": 30,
+      "job_id": "smoke-cd65b0ccc099403fb8237b63957a0914",
+      "page_no": 3
+    }
+  ]
+}
+{
+  "result": "PASS",
+  "exact_results_passed": true,
+  "replay_unchanged_passed": true,
+  "page_count": 3
+}
