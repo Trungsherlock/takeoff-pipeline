@@ -8,7 +8,7 @@ from takeoff.core.errors import ProgressPublishError, RenderError, StorageBusy
 from takeoff.core.models import Measurement, PageContext
 from takeoff.core.retry import RetryPolicy
 from takeoff.scheduler import completion, dispatcher
-from takeoff.services import limiter
+from takeoff.services import limiter, metrics
 from takeoff.storage import repo_jobs, repo_pages, repo_results
 from takeoff.workers import handler, render
 from takeoff.workers.page_worker import process_page
@@ -94,6 +94,34 @@ def test_handler_builds_a_context_with_a_request_id(db):
     with patch("takeoff.workers.page_worker.progress.publish"):
         measurement = handler.invoke(db, job, 2, 1, limiter.local(2))
     assert measurement.area_sqft > 0
+
+
+def test_exhausted_progress_retries_do_not_fail_a_measured_page(db):
+    """A notification outage must not count a saved page as both done and failed."""
+    job = build_job("w-progress-outage", 1)
+    repo_jobs.create(db, job)
+    policy = RetryPolicy(max_attempts=4, base_s=0.0, cap_s=0.0, jitter=False)
+
+    with patch(
+        "takeoff.workers.page_worker.vision_client.analyze",
+        return_value=Measurement(10.0),
+    ), patch(
+        "takeoff.workers.page_worker.progress.publish",
+        side_effect=ProgressPublishError("persistent progress outage"),
+    ) as publish:
+        ok = dispatcher.run_page(db, job, 1, limiter.local(1), policy)
+
+    assert publish.called, "Progress publication must still be attempted"
+    assert publish.call_count == policy.max_attempts
+    assert ok is True
+    assert metrics.counter("progress.exhausted") == 1
+    assert repo_results.count(db, job.job_id) == 1
+    assert repo_results.sum_area(db, job.job_id) == 10.0
+    row = repo_jobs.get(db, job.job_id)
+    assert row["pages_done"] == 1
+    assert row["pages_failed"] == 0, "Notification failure must not also fail a measured page"
+    assert repo_pages.count_by_status(db, job.job_id) == {"done": 1}
+    assert completion.is_settled(row)
 
 
 @pytest.mark.parametrize("retry_through_dispatcher", [False, True])
