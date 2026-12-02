@@ -2,11 +2,11 @@
 
 ## Summary
 
-Six fixes address incorrect measurements, stuck jobs, excess vision calls, and invalid inputs. All **72 tests pass**.
+Fixes address incorrect measurements, stuck jobs, excess vision calls, and invalid inputs.
 
 ## Test evidence
 
-Same tests: [original `63d9079`](outputs/tests_original.txt): **30 failed, 42 passed**; [fixed `588378d`](outputs/tests_fixed.txt): **72 passed**. Windows, Python 3.13.2, pytest 9.1.1.
+Saved comparison using identical tests: [original application matching `63d9079`](outputs/tests_original.txt): **31 failed, 42 passed**; [fixed `9e9560f`](outputs/tests_fixed.txt): **73 passed**. Windows, Python 3.13.2, pytest 9.1.1.
 
 ## Reproduce
 
@@ -24,7 +24,7 @@ Pop-Location
 python -m pytest -v -p no:cacheprovider 2>&1 | Tee-Object outputs/tests_fixed.txt
 ```
 
-Run each finding's test command in both directories. Scripts can likewise be copied into the original checkout. Random failure counts and timings vary.
+Run each test below in both checkouts. Copy evidence scripts into the original checkout if needed. Timings and random failures vary.
 
 ## Findings, ranked by impact
 
@@ -36,7 +36,7 @@ Run each finding's test command in both directories. Scripts can likewise be cop
 
 **Test:** `python -m pytest -v tests/test_worker.py::test_publish_failure_is_retried_without_double_counting`
 
-Customers encountering retries received inflated totals; more pages increase exposure. Original tests mocked progress failures away and incorrectly required unique receipts per invocation. That expectation was replaced with stable page identity.
+Retries inflated totals, with larger sets more exposed. Original tests mocked progress success and incorrectly required different receipts across invocations; that expectation was corrected.
 
 ### 2. Cache identity omitted scale
 
@@ -47,7 +47,7 @@ Customers encountering retries received inflated totals; more pages increase exp
 **Test:** `python -m pytest -v tests/test_cache.py::test_shared_cache_returns_correct_measurements_per_scale`  
 **Script:** `python -m scripts.check_cache`
 
-This affects uploads with different scales sharing a warm cache. Original tests checked repeated identical uploads, not different scales. Separate CLI runs reset the cache and hide the issue.
+Only different scales sharing a warm cache trigger this. Original tests covered identical uploads; separate CLI runs reset the cache.
 
 ### 3. Failed pages caused stuck jobs
 
@@ -57,28 +57,28 @@ This affects uploads with different scales sharing a warm cache. Original tests 
 
 **Test:** `python -m pytest -v tests/test_scheduler.py::test_job_with_a_corrupt_page_completes_instead_of_stuck`
 
-Larger sets encounter deliberately corrupt pages more often. The original completion test used 8 successful pages; tests for permanent errors did not check overall completion.
+Larger sets encounter more corrupt pages. Original completion coverage used 8 successful pages and missed jobs containing failures.
 
 ### 4. Jobs did not share the vision gate
 
 **Cause/fix:** The flag reader used `[flags]`, while configuration used `[vision]`. The dispatcher now reads the vision setting.
 
-**Evidence:** Two concurrent jobs produced **146 throttled calls before, 0 after**. Peak accepted calls remained **10** because vision rejects excess requests. The simulated regression recorded **20 attempted concurrent calls before**, above the limit of 10.
+**Evidence:** Throttled calls: **146 → 0** for two jobs. Accepted peak stayed **10** because vision rejects excess calls; the regression simulator recorded **20 attempted concurrent calls before**.
 
 **Test:** `python -m pytest -v tests/test_concurrency.py`  
 **Script:** `python -m scripts.check_concurrent_jobs`
 
-Only overlapping jobs exposed the shared limit failure. Original tests verified gates individually, not configuration wiring across jobs.
+Overlapping jobs triggered retries. Original tests checked gates individually, not their configuration across jobs.
 
 ### 5. Result/counter writes were not atomic
 
-**Cause/fix:** Result storage committed before the counter update. `record_and_count()` now commits both together or rolls both back.
+**Cause/fix:** A failure after result storage left the page uncounted. `record_and_count()` now commits both writes together or rolls both back.
 
 **Evidence:** Injected failure previously left **1 result, 0 done**, causing a stuck job. Fixed tests verify **0 results after rollback**, then **1 result, 1 done, 0 failed** after retry.
 
 **Test:** `python -m pytest -v tests/test_worker.py -k counter_failure`
 
-This requires failure between writes. Existing contention tests checked increments alone, not the combined invariant. Failure injection using a SQL trigger proves recovery; it does not establish a historical customer incident.
+Only failures between writes expose this; original tests checked increments alone. SQL failure injection proves recovery, not historical customer impact.
 
 ### 6. Numeric validation changed inputs
 
@@ -88,7 +88,7 @@ This requires failure between writes. Existing contention tests checked incremen
 
 **Test:** `python -m pytest -v tests/test_schemas.py`
 
-Malformed API inputs trigger this independently of job size. Existing tests covered unsupported integer scales, not fractions or infinity. NaN was already rejected. This issue is not linked to the original complaint.
+Malformed inputs trigger this at any size. Original tests missed fractions/infinity. NaN already failed validation; connection to the complaint is unproven.
 
 ## Ruled out
 
@@ -107,23 +107,21 @@ Aggregation/contention: `python -m pytest -v tests/test_totals.py tests/test_sto
 python -c "from takeoff.core.units import convert; print(convert(100, 'sqm')); print(round(convert(100, 'sqm'), 2))"
 ```
 
-These conclusions cover the checked cases, not entire components.
-
 ## Production implications
 
-A local semaphore cannot coordinate separate Lambdas. All jobs and environments need a shared limiter, such as ten DynamoDB slots with conditional acquisition and safe lease recovery. A Map concurrency setting alone is insufficient.
-
-Use shared caching and DynamoDB transactions for result deduplication and counter updates. These are production proposals; local caching and progress features remain enabled, and vision.py is unchanged.
+Separate Lambdas need a shared limiter across jobs/environments, such as ten conditionally acquired DynamoDB slots with safe lease recovery. Map concurrency alone is insufficient. Shared caching and transactional result/counter writes replace local mechanisms. Features remain enabled; vision.py is unchanged.
 
 ## Customer success note
 
-We found cases where retried pages were counted twice and results from a different drawing scale could be reused. We corrected those behaviors and problems that delayed finished or overlapping jobs. Tests now cover these scenarios. Damaged pages can still fail and are reported separately. Historical jobs have not been reprocessed; potentially affected earlier results should be reviewed.
+We corrected duplicate counting, reuse of measurements from different drawing scales, and delays affecting finished or overlapping jobs. Tests cover these cases. Damaged pages remain separately reported. Historical jobs have not been reprocessed; potentially affected results should be reviewed.
 
 ## Confidence and next steps
 
-I am confident in the reproduced mechanisms, but cannot claim completeness or confirm historical production impact without customer job IDs and release telemetry. The passing suite covers the tested cases, not every failure mode.
+The reproduced causes have strong evidence, but completeness and historical production impact remain unproven.
 
-Unproven concerns: repeated progress failures exhausting retries may count a page as both done and failed; float parsing may round precise fractional strings. Next I would test these and inspect timestamp serialization, API caching/submission concurrency, and coordination across processes. Production evidence does not yet explain why slowness occurred on some mornings.
+Next: investigate duplicate submission races, fix the deferred cache isolation issue across databases, and review numeric precision, timestamps, and coordination across processes. These are not linked to the complaint; morning timing needs production evidence.
 
-I would change my diagnosis if a run with an empty cache, no retries, and exactly one result per successful page still disagreed with direct vision measurements of the same bytes.
+Progress exhaustion was also fixed: **1 done + 1 failed → 1 done + 0 failed**. A warning/metric records undelivered progress; later delivery is not guaranteed. Test: `python -m pytest -v tests/test_worker.py::test_exhausted_progress_retries_do_not_fail_a_measured_page`.
+
+I would change my diagnosis if an empty cache, no retries, and one result per page still produced totals inconsistent with direct vision measurements.
 
